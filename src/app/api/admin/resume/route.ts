@@ -40,7 +40,8 @@ export async function POST(request: Request) {
 
     if (hasBlobStorage()) {
       try {
-        resumeUrl = await writeBlobFile(RESUME_BLOB_PATH, buffer, "application/pdf");
+        /* same storage path every upload, so add a version to beat browser/CDN caches */
+        resumeUrl = `${await writeBlobFile(RESUME_BLOB_PATH, buffer, "application/pdf")}&v=${Date.now()}`;
       } catch {
         /* fall through */
       }

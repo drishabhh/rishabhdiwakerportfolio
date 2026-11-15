@@ -93,7 +93,8 @@ export async function writeGitHubBinary(
 }
 
 export { CONTENT_FILE as GITHUB_CONTENT_PATH };
-export const GITHUB_RESUME_PATH = "public/rishabh-diwaker-cv.pdf";
+/** Kept off /rishabh-diwaker-cv.pdf, which is a route that serves the latest upload. */
+export const GITHUB_RESUME_PATH = "public/resume/rishabh-diwaker-cv-fallback.pdf";
 
 export function storageSetupHint(): string {
   return (
