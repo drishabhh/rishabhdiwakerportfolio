@@ -1416,7 +1416,7 @@ function DesktopMarquee({
         <div
           key={`${copyKey}-${item.href ?? item.title}-${i}`}
           data-marquee-card
-          className="shrink-0 will-change-transform"
+          className="pointer-events-auto shrink-0 will-change-transform"
           onPointerEnter={() => {
             hoveredCardRef.current = reelIndex;
           }}
@@ -1529,7 +1529,13 @@ function DesktopMarquee({
           aria-hidden
           className="pointer-events-none absolute inset-x-[10%] bottom-0 h-28 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.16),rgba(255,255,255,0.04)_45%,transparent_72%)]"
         />
-        <div ref={trackRef} className="flex gap-4 will-change-transform" style={{ transformStyle: "preserve-3d" }}>
+        {/* The track is a flat plane in front of the tilted cards in 3D, so it must not catch
+            clicks: they go straight to the card under the cursor (drag still works via the parent). */}
+        <div
+          ref={trackRef}
+          className="pointer-events-none flex gap-4 will-change-transform"
+          style={{ transformStyle: "preserve-3d" }}
+        >
           {strip("a")}
           {strip("b")}
         </div>
