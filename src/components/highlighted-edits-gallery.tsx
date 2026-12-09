@@ -2,7 +2,7 @@
 
 import { canPlayWithSound, useSoundUnlock } from "@/lib/sound-policy";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, Maximize2, Minimize2, Pause, Play, Volume2, VolumeX, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ExternalLink, Maximize2, Minimize2, Pause, Play, Share2, Volume2, VolumeX, X } from "lucide-react";
 import { youtubeVideoIdFromUrl } from "@/lib/youtube";
 import { vimeoEmbedSrc, vimeoFromUrl, vimeoThumbnailFromUrl } from "@/lib/vimeo";
 import { mediaSrcFromBlob } from "@/lib/blob-media";
@@ -222,6 +222,37 @@ function HighlightCard({
   const expanded = isFullscreen || cinemaMode;
   // Always start muted in the embed URL — browsers allow that for autoplay.
   // Sound is restored immediately via postMessage when the parent has muted=false.
+  /* Links for our own Share / Watch buttons (YouTube's built-in ones can't be clicked here). */
+  const watchUrl = youtubeId
+    ? `https://www.youtube.com/watch?v=${youtubeId}`
+    : vimeoRef
+      ? `https://vimeo.com/${vimeoRef.id}${vimeoRef.hash ? `/${vimeoRef.hash}` : ""}`
+      : "";
+  const shareUrl = watchUrl || (typeof window !== "undefined" ? `${window.location.origin}/#highlighted-edits` : "");
+  const [linkCopied, setLinkCopied] = useState(false);
+  const copiedTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
+  const handleShare = async () => {
+    const title = item.title || "Video by Rishabh Diwaker";
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ title, url: shareUrl });
+        return;
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+    } catch {
+      window.prompt("Copy this link", shareUrl);
+      return;
+    }
+    setLinkCopied(true);
+    window.clearTimeout(copiedTimer.current);
+    copiedTimer.current = window.setTimeout(() => setLinkCopied(false), 1800);
+  };
+
   const sessionEmbedSrc = useMemo(() => {
     if (!iframeMounted) return null;
     if (youtubeId) return embedSrc(youtubeId, true);
@@ -566,6 +597,23 @@ function HighlightCard({
     onResume();
   };
 
+  /** Pause playback without touching the click (used by the "Watch on YouTube" link). */
+  const pausePlayback = () => {
+    ignoreEndRef.current = true;
+    if (useHosted) {
+      videoRef.current?.pause();
+    } else if (provider === "vimeo") {
+      postToVimeo(iframeRef.current, "pause");
+    } else {
+      postToPlayer(iframeRef.current, "pauseVideo");
+    }
+    wasPausedRef.current = true;
+    onPause();
+    window.setTimeout(() => {
+      ignoreEndRef.current = false;
+    }, 300);
+  };
+
   const handlePause = (e: React.SyntheticEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -710,7 +758,14 @@ function HighlightCard({
               key={sessionEmbedSrc}
               src={sessionEmbedSrc}
               title={item.title || "Highlight video"}
-              className="pointer-events-none absolute inset-0 z-0 h-full w-full border-0"
+              className={
+                /* Taller than the 9:16 frame: a vertical video still fills the frame exactly,
+                   while YouTube's title / Share / "Watch on YouTube" overlays (which can't be
+                   clicked here) land in the clipped margins. Our own buttons replace them. */
+                youtubeId
+                  ? "pointer-events-none absolute inset-x-0 -top-[72px] z-0 h-[calc(100%+144px)] w-full border-0"
+                  : "pointer-events-none absolute inset-0 z-0 h-full w-full border-0"
+              }
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
               onLoad={() => {
@@ -772,6 +827,37 @@ function HighlightCard({
               <X className="h-4 w-4" />
             </button>
           </div>
+
+          {shareUrl ? (
+            <div className={`absolute bottom-3 left-2 right-2 z-40 flex gap-1.5 transition-opacity duration-300 ${topBarClass}`}>
+              <button
+                type="button"
+                aria-label="Share this video"
+                onClick={handleShare}
+                onPointerDown={(e) => e.stopPropagation()}
+                className="flex h-8 shrink-0 touch-manipulation items-center gap-1.5 whitespace-nowrap rounded-full bg-black/75 px-2.5 text-[11px] font-semibold text-white shadow-lg backdrop-blur transition-colors hover:bg-black/90"
+              >
+                {linkCopied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Share2 className="h-3.5 w-3.5" />}
+                {linkCopied ? "Link copied" : "Share"}
+              </button>
+              {watchUrl ? (
+                <button
+                  type="button"
+                  aria-label={youtubeId ? "Watch on YouTube" : "Watch on Vimeo"}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!playbackPaused) pausePlayback();
+                    window.open(watchUrl, "_blank", "noopener,noreferrer");
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="flex h-8 shrink-0 touch-manipulation items-center gap-1.5 whitespace-nowrap rounded-full bg-black/75 px-2.5 text-[11px] font-semibold text-white shadow-lg backdrop-blur transition-colors hover:bg-black/90"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  {youtubeId ? "YouTube" : "Vimeo"}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
 
           <div
             className={`pointer-events-none absolute inset-x-0 bottom-0 z-40 h-1 bg-white/15 transition-opacity duration-300 ${controlsOpacityClass}`}
